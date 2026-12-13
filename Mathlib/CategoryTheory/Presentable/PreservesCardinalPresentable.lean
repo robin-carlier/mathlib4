@@ -59,4 +59,9 @@ lemma PreservesCardinalPresentable.iff_of_iso {F G : C ⥤ D} (e : F ≅ G)
     F.PreservesCardinalPresentable κ ↔ G.PreservesCardinalPresentable κ :=
   ⟨fun _ ↦ .of_iso e _, fun _ ↦ .of_iso e.symm _⟩
 
+instance PreservesCardinalPresentable.of_isEquivalence {F : C ⥤ D} [F.IsEquivalence]
+    (κ : Cardinal.{w}) [Fact κ.IsRegular] :
+    F.PreservesCardinalPresentable κ where
+  le_inverseImage_isCardinalPresentable c hc := by simpa
+
 end CategoryTheory.Functor
