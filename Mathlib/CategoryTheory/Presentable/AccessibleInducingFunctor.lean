@@ -11,7 +11,6 @@ public import Mathlib.CategoryTheory.Presentable.PreservesCardinalPresentable
 import Mathlib.CategoryTheory.Presentable.Dense
 import Mathlib.CategoryTheory.Presentable.StrongGenerator
 import Mathlib.CategoryTheory.Presentable.Uniformization
-import Mathlib.Data.Fin.VecNotation
 
 /-! # Functor that induce accessibility
 
