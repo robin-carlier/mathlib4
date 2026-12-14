@@ -11,19 +11,32 @@ public import Mathlib.CategoryTheory.Presentable.PreservesCardinalPresentable
 import Mathlib.CategoryTheory.Presentable.Dense
 import Mathlib.CategoryTheory.Presentable.StrongGenerator
 import Mathlib.CategoryTheory.Presentable.Uniformization
+import Mathlib.Data.Fin.VecNotation
 
 /-! # Functor that induce accessibility
 
-Let `D` be a `κ`-accessible category and let `C` be a locally small category.
-Let `F : C ⥤ D` be a functor.
+Let `D` be a `κ`-accessible category and let `C` be a locally small category and let
+`F : C ⥤ D` be a functor.
 
-Assume that
-- F is conservative
-- F reflects κ-presentable objects
-- F preserves κ-filtered colimits
+Assume that:
+- `F` is conservative,
+- `F` reflects κ-presentable objects,
+- `F` preserves κ-filtered colimits,
+- `F` has essentially small fibers,
+- for every object `c` in `C`, the category `Δ₀(c)` of arrows `c' ⟶ c` such that `F(c')` is
+  `κ`-presentable is `κ`-filtered,
+- for every object `c` in `C`, `F` induces a final functor `U : Δ₀(c) ⥤ Δ(F(c))`,
+  where `Δ(F(c))` is the category of arrows `d ⟶ F(c)` in `D` in which `d` is `κ`-presentable.
 
 Then `C` is `κ`-accessible, the κ-presentable objects of C are exactly the
 objects `c : C` such that `F.obj c` is κ-presentable.
+
+In this file, we encapsulate the assumptions above on the functor `F` as a class
+`Functor.CardinalAccessibleInducing κ`. Instead of introducing the categories `Δ₀(c)` and
+`Δ(F(c))` as above, we unbundle
+
+We show that this set of condition transports along isomorphisms of functors and
+equivalences of categories on the source and targets of the functor.
 
 # TODOs (@robin-carlier)
 
@@ -35,16 +48,32 @@ universe w
 
 namespace CategoryTheory
 
-variable {C D : Type*} [Category* C] [Category* D] [LocallySmall.{w} C]
-  (κ : Cardinal.{w}) [Fact κ.IsRegular]
+variable {C D : Type*} [Category* C] [Category* D]
+/-- This class is a technical wrapper to encode that a functor
+`F : C ⥤ D` induces `κ`-accessibility on the source category from `κ`-accessibility
+of the target category
 
-/-- This class is a techincal wrapper to encode that a functor
-`F : C ⥤ D` induces presentability. -/
+Precisely, we say that `F` induces κ-accessibility when:
+- `F` is conservative,
+- `F` reflects κ-presentable objects,
+- `F` preserves κ-filtered colimits,
+- `F` has essentially small fibers,
+- for every object `c` in `C`, the category `Δ₀(c)` of arrows `c' ⟶ c` such that `F(c')` is
+  `κ`-presentable is `κ`-filtered,
+- for every object `c` in `C`, `F` induces a final functor `U : Δ₀(c) ⥤ Δ(F(c))`,
+  where `Δ(F(c))` is the category of arrows `d ⟶ F(c)` in `D` in which `d` is `κ`-presentable.
+
+For the last two conditions, instead of introducing the auxiliary objects, we unbundle their
+meaning (via `CategoryTheory.isCardinalFiltered_iff'` and
+`CategoryTheory.Functor.final_iff_of_isFiltered`) into explicit conditions.
+-/
 public class Functor.CardinalAccessibleInducing (κ : Cardinal.{w}) [Fact κ.IsRegular] (F : C ⥤ D)
   extends F.ReflectsIsomorphisms, F.IsCardinalAccessible κ where
-  reflects_isCardinalPresentable (c : C) [IsCardinalPresentable (F.obj c) κ] :
+  reflects_isCardinalPresentable (κ) (c : C) [IsCardinalPresentable (F.obj c) κ] :
     IsCardinalPresentable c κ
-  -- First part of filteredness of Δ₁
+  essentiallySmall_essentialFibers (d : D) :
+    ObjectProperty.EssentiallySmall.{w} (fun (c : C) ↦ Nonempty (F.obj c ≅ d))
+  -- First part of filteredness of Δ₀
   H1 (c : C) (ι : Type w) (hι : HasCardinalLT ι κ)
     (v : ι → C) (hv : ∀ i, IsCardinalPresentable (F.obj (v i)) κ)
     (π : (i : ι) → (v i ⟶ c)) :
@@ -71,16 +100,16 @@ public class Functor.CardinalAccessibleInducing (κ : Cardinal.{w}) [Fact κ.IsR
       u ≫ F.map t = v ≫ F.map t ∧ t ≫ π = g
 
 section
+variable (κ : Cardinal.{w}) [Fact κ.IsRegular]
 
--- Some shorthands to make writing slightly more compact
-
-abbrev Δ₀ (d : D) := CostructuredArrow (isCardinalPresentable D κ).ι d
+-- Some shorthands to make writing slightly more compact within the proofs below
+abbrev Δ (d : D) := CostructuredArrow (isCardinalPresentable D κ).ι d
 abbrev O (F : C ⥤ D) : ObjectProperty C := (isCardinalPresentable D κ).inverseImage F
-abbrev Δ₁ (F : C ⥤ D) (c : C) := CostructuredArrow (O κ F).ι c
+abbrev Δ₀ (F : C ⥤ D) (c : C) := CostructuredArrow (O κ F).ι c
 
 @[simps!, implicit_reducible]
 def U (F : C ⥤ D) (c : C) :
-    Δ₁ κ F c ⥤ Δ₀ κ (F.obj c) :=
+    Δ₀ κ F c ⥤ Δ κ (F.obj c) :=
   CostructuredArrow.map₂
     (F := ObjectProperty.lift _ ((O _ _).ι ⋙ F)
       (by intro x; simpa [O] using x.property))
@@ -88,7 +117,7 @@ def U (F : C ⥤ D) (c : C) :
 
 open Functor.CardinalAccessibleInducing in
 instance (F : C ⥤ D) [F.CardinalAccessibleInducing κ] (c : C) :
-    IsCardinalFiltered (Δ₁ κ F c) κ := by
+    IsCardinalFiltered (Δ₀ κ F c) κ := by
   rw [isCardinalFiltered_iff']
   refine ⟨fun ι v hι ↦ ?_, fun ι r p f hι hι' ↦ ?_⟩
   · obtain ⟨k, πₖ, hk, w, g⟩ :=
@@ -106,21 +135,32 @@ instance (F : C ⥤ D) [F.CardinalAccessibleInducing κ] (c : C) :
 
 open Functor.CardinalAccessibleInducing in
 instance (F : C ⥤ D) [F.CardinalAccessibleInducing κ] (c : C) : (U κ F c).Final := by
-  have : IsFiltered (Δ₁ κ F c) := isFiltered_of_isCardinalFiltered _ κ
+  have : IsFiltered (Δ₀ κ F c) := isFiltered_of_isCardinalFiltered _ κ
   rw [Functor.final_iff_of_isFiltered]
   refine ⟨fun k₀ ↦ ?_, fun {k₀ k₁} f f' ↦ ?_⟩
   · obtain ⟨c', hc', g, u, hgu⟩ := H3 (F := F) (κ := κ) c k₀.left.obj k₀.hom
     let Y : (O κ F).FullSubcategory := ⟨c', hc'⟩
     exact ⟨CostructuredArrow.mk (Y := Y) u, ⟨CostructuredArrow.homMk ⟨g⟩⟩⟩
-  · sorry -- H4
+  · have : IsCardinalPresentable (F.obj k₁.left.obj) κ := k₁.left.property
+    obtain ⟨c', hc', π, t, h1, h2⟩ :=
+      H4 (κ := κ) (F := F) c k₀.left.obj k₀.hom k₁.left.obj k₁.hom
+        f.left.hom f'.left.hom (by simpa using f.w) (by simpa using f'.w)
+    let Y : (O κ F).FullSubcategory := ⟨c', hc'⟩
+    exact ⟨CostructuredArrow.mk (Y := Y) π, CostructuredArrow.homMk ⟨t⟩, by ext; simpa⟩
 
--- TODO: find the correct conditions to put here
-instance [IsCardinalAccessibleCategory D κ] (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
-    [IsCardinalAccessibleCategory D κ] :
+instance [IsCardinalAccessibleCategory D κ] (F : C ⥤ D) [F.CardinalAccessibleInducing κ] :
     ObjectProperty.EssentiallySmall.{w} (O κ F) := by
-  have : ObjectProperty.EssentiallySmall.{w} (isCardinalPresentable D κ) := inferInstance
-  -- Need: a theorem for essentially small inverse image
-  sorry
+  have : ObjectProperty.EssentiallySmall.{w} <|
+      ((isCardinalPresentable D κ).inverseImage F).map F :=
+    ObjectProperty.EssentiallySmall.of_le (ObjectProperty.map_inverseImage_le _ F)
+  apply ObjectProperty.EssentiallySmall.of_functor _ F this
+  intro y
+  suffices h : ObjectProperty.EssentiallySmall.{w}
+      (fun (x : C) ↦ Nonempty (F.obj x ≅ y)) by
+    exact ObjectProperty.EssentiallySmall.of_le.{w} (inf_le_right)
+  exact Functor.CardinalAccessibleInducing.essentiallySmall_essentialFibers κ ..
+
+variable [LocallySmall.{w} C]
 
 public theorem isCardinalFilteredGenerator_inverseImage_isCardinalPresentable
     (F : C ⥤ D) [F.CardinalAccessibleInducing κ] [IsCardinalAccessibleCategory D κ]
@@ -129,19 +169,16 @@ public theorem isCardinalFilteredGenerator_inverseImage_isCardinalPresentable
   apply +allowSynthFailures IsCardinalFilteredGenerator.of_isDense_ι
   · constructor
     intro c
-    /- Using that the functor `U : Δ κ E ⥤ CostructuredArrow (isCardinalPresentable K κ).ι E.obj`
-    is final, any inserter is the κ-filtered colimit of its projection from Δ κ E:
-    This can be checked after postcomposition with `proj F G` and extension through `U`,
-    and the cocone obtained this way identifies to the canonical cocone for E.obj,
-    which is a colimit diagram as `K` is κ-accessible. -/
+    /- Any object of `c` is the colimit of its projection from `Δ₀ κ F c` (which is `κ`-filtered):
+    this can be checked after postcomposition with `F` (as it is conservative and hence reflects
+    colimits) and extension through `U : Δ₀ κ F c ⥤ Δ κ c` (because `U` is final)
+    and the cocone obtained after these operations identifies to the canonical cocone for `F.obj c`,
+    which is a colimit diagram as `D` is κ-accessible. -/
     dsimp [Functor.isDenseAt]
-    -- The canonical cocone making E.hom a κ-filtered colimit of κ-presentable objects
-    let hcolimT := (isCardinalPresentable D κ).ι.denseAt (F.obj c) -- E.obj ≅ colim_ξ S_ξ
+    let hcolimT := (isCardinalPresentable D κ).ι.denseAt (F.obj c)
     let t1 := (Functor.Final.isColimitWhiskerEquiv (U κ F c) _).symm hcolimT
     have : Limits.PreservesColimitsOfShape (CostructuredArrow (O κ F).ι c) F :=
       Functor.preservesColimitsOfShape_of_isCardinalAccessible_of_essentiallySmall _ κ _
-    have : Limits.HasColimitsOfShape (CostructuredArrow (O κ F).ι c) D :=
-      HasCardinalFilteredColimits.hasColimitsOfShape (κ := κ) ..
     have : Limits.HasColimitsOfShape (CostructuredArrow (O κ F).ι c) C :=
       HasCardinalFilteredColimits.hasColimitsOfShape (κ := κ) ..
     have : Limits.ReflectsColimitsOfShape (CostructuredArrow (O κ F).ι c) F :=
@@ -158,7 +195,7 @@ public theorem isCardinalFilteredGenerator_inverseImage_isCardinalPresentable
       (Limits.Cocone.ext (.refl _) (by intros; simp [e₁])) t1
   · intro x hx
     simp only [ObjectProperty.prop_inverseImage_iff] at hx
-    exact Functor.CardinalAccessibleInducing.reflects_isCardinalPresentable F x
+    exact Functor.CardinalAccessibleInducing.reflects_isCardinalPresentable _ F x
 
 /-- If `F : C ⥤ D` is induces `κ`-accessibility and if `D` is κ-accessible, then `C` is also
 `κ`-accessible.
@@ -186,6 +223,14 @@ public lemma isCardinalPresentable_eq
   rw [this.isPresentable_eq_retractClosure]
   apply ObjectProperty.retractClosure_eq_self
 
+-- Q: can we remove the extra hyps here?
+public instance
+    (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
+    [HasCardinalFilteredColimits C κ]
+    [IsCardinalAccessibleCategory D κ] :
+    F.PreservesCardinalPresentable κ where
+  le_inverseImage_isCardinalPresentable := by rw [isCardinalPresentable_eq κ F]
+
 end
 
 section stability
@@ -209,7 +254,15 @@ public theorem of_iso (F F' : C ⥤ D) [F.CardinalAccessibleInducing κ] (e : F 
     preservesColimitOfShape := (Functor.isCardinalAccessible_of_natIso e κ).preservesColimitOfShape
     reflects_isCardinalPresentable c hc := by
       have : IsCardinalPresentable (F.obj c) κ := (pres_iff c).mpr ‹_›
-      exact Functor.CardinalAccessibleInducing.reflects_isCardinalPresentable F _
+      exact Functor.CardinalAccessibleInducing.reflects_isCardinalPresentable _ F _
+    essentiallySmall_essentialFibers d := by
+      suffices h :
+          (fun c : C ↦ Nonempty (F'.obj c ≅ d) : ObjectProperty _ ) =
+            fun c : C ↦ Nonempty (F.obj c ≅ d) by
+        rw [h]
+        exact essentiallySmall_essentialFibers κ ..
+      ext c
+      rw [(e.symm.app c).isoCongrLeft.nonempty_congr]
     H1 c ι hι v hv π := by
       obtain ⟨u, h, hh, g, hg⟩ := H1 c ι hι v (fun i ↦ (pres_iff (v i)).mpr inferInstance) π
       exact ⟨u, h, (pres_iff _).mp hh, g, hg⟩
@@ -245,10 +298,16 @@ theorem of_equivalence_source (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
     reflects_isCardinalPresentable c hc := by
       dsimp at hc
       have hc' : IsCardinalPresentable (e.functor.obj c) κ :=
-        reflects_isCardinalPresentable F _
+        reflects_isCardinalPresentable _ F _
       have := Functor.PreservesCardinalPresentable.le_inverseImage_isCardinalPresentable e.inverse κ
         (e.functor.obj c) hc'
       simpa
+    essentiallySmall_essentialFibers d := by
+      obtain ⟨Q, hQ, hle⟩ := essentiallySmall_essentialFibers κ (F := F) d
+      suffices h : (Nonempty <| (e.functor ⋙ F).obj · ≅ d) ≤ Q.isoClosure.map e.inverse by
+        apply ObjectProperty.EssentiallySmall.of_le h
+      rintro c ⟨φ⟩
+      exact ⟨e.functor.obj c, hle _ ⟨φ⟩, ⟨e.unitIso.app _ |>.symm⟩⟩
     H1 c ι hι v hv π := by
       obtain ⟨u, h, hh, g, hg⟩ :=
         H1 (e.functor.obj c) ι hι
@@ -297,7 +356,19 @@ theorem of_equivalence_target (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
       infer_instance
     reflects_isCardinalPresentable c hc := by
       simp only [comp_obj, isCardinalPresentable_iff_of_isEquivalence] at hc
-      exact reflects_isCardinalPresentable F _
+      exact reflects_isCardinalPresentable _ F _
+    essentiallySmall_essentialFibers d := by
+      suffices h :
+          (Nonempty <| (F ⋙ e.functor).obj · ≅ d) = (Nonempty <| F.obj · ≅ e.inverse.obj d) by
+        rw [h]
+        exact essentiallySmall_essentialFibers κ (F := F) (e.inverse.obj d)
+      ext c
+      have φ : (e.functor.obj (F.obj c) ≅ d) ≃ (F.obj c ≅ e.inverse.obj d) :=
+        calc (e.functor.obj (F.obj c) ≅ d)
+            _ ≃ (e.inverse.obj (e.functor.obj (F.obj c)) ≅ e.inverse.obj d) :=
+              Functor.FullyFaithful.isoEquiv (.ofFullyFaithful _)
+            _ ≃ (F.obj c ≅ e.inverse.obj d) := (e.unitIso.symm.app (F.obj c)).isoCongrLeft
+      exact φ.nonempty_congr
     H1 c ι hι v hv π := by
       obtain ⟨u, h, hh, g, hg⟩ := H1 c ι hι v (fun i ↦ by simpa using (hv i)) π
       exact ⟨u, h, by simpa using hh, g, hg⟩
@@ -320,8 +391,8 @@ theorem of_equivalence_target (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
         e.inverse.map_injective <| by simpa using h1 =≫ e.unit.app (F.obj c''), h2⟩ }
 
 /-- If `F' : C' ⥤ D'` is isomorphic to a functor `F : C ⥤ D` that induces `κ`-accessibility
-through equivalences of categories `C ≌ C'` and `D ≌ D'`, then `F'` also induces `κ`-accessibility.
--/
+through equivalences of categories `C ≌ C'` and `D ≌ D'`, then `F'` also induces
+`κ`-accessibility. -/
 public theorem of_equivalence (F : C ⥤ D) [F.CardinalAccessibleInducing κ]
     {C' D' : Type*} [Category* C'] [Category* D'] (e : C' ≌ C) (e' : D ≌ D')
     (F' : C' ⥤ D')

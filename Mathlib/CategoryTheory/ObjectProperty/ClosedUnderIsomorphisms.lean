@@ -139,6 +139,12 @@ lemma map_eq_map_iff_of_isClosedUnderIsomorphisms
     P.map F = Q.map F ↔ P = Q := by
   simp [le_antisymm_iff, map_le_map_iff_of_isClosedUnderIsomorphisms]
 
+lemma map_inverseImage_le (P : ObjectProperty D) [IsClosedUnderIsomorphisms P] (F : C ⥤ D) :
+    (P.inverseImage F).map F ≤ P := by
+  rintro x ⟨q, hq, ⟨e⟩⟩
+  simp only [prop_inverseImage_iff] at hq
+  exact prop_of_iso _ e hq
+
 end ObjectProperty
 
 end CategoryTheory
