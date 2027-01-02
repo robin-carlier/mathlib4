@@ -32,7 +32,7 @@ objects `c : C` such that `F.obj c` is κ-presentable.
 
 In this file, we encapsulate the assumptions above on the functor `F` as a class
 `Functor.CardinalAccessibleInducing κ`. Instead of introducing the categories `Δ₀(c)` and
-`Δ(F(c))` as above, we unbundle
+`Δ(F(c))` as above, we unbundle the conditions in terms of objects and arrows of `C` and `D`.
 
 We show that this set of condition transports along isomorphisms of functors and
 equivalences of categories on the source and targets of the functor.
@@ -72,14 +72,19 @@ public class Functor.CardinalAccessibleInducing (κ : Cardinal.{w}) [Fact κ.IsR
     IsCardinalPresentable c κ
   essentiallySmall_essentialFibers (d : D) :
     ObjectProperty.EssentiallySmall.{w} (fun (c : C) ↦ Nonempty (F.obj c ≅ d))
-  -- First part of filteredness of Δ₀
+  /- Given `c : C` and a κ-small family of arrows `cᵢ ⟶ c` such that `F(cᵢ)` is
+  κ-presentable for all `i`, there exists an arrow `c' ⟶ c` through which they all
+  factor where `c'` is again such that `F(c')` κ-presentable. -/
   H1 (c : C) (ι : Type w) (hι : HasCardinalLT ι κ)
     (v : ι → C) (hv : ∀ i, IsCardinalPresentable (F.obj (v i)) κ)
     (π : (i : ι) → (v i ⟶ c)) :
     ∃ (u : C) (h : u ⟶ c) (_ : IsCardinalPresentable (F.obj u) κ)
       (g : (i : ι) → (v i) ⟶ u),
       ∀ i, g i ≫ h = π i
-  -- second part of filteredness of Δ₁
+  /- Given `c : C`, arrows `p ⟶ c` and `r ⟶ c` where `p` and `r` are mapped to
+  `κ`-presentable objects by `F`, and given a `κ`-small family of arrows `p ⟶ r` over `c`.
+  -/
+ -- second part of filteredness of Δ₁
   H2 (c : C) (ι : Type w) (hι : HasCardinalLT ι κ) (_ : Nonempty ι)
     (p r : C) (hp: IsCardinalPresentable (F.obj p) κ)
     (hr : IsCardinalPresentable (F.obj r) κ)
